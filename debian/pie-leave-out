@@ -1,0 +1,4 @@
+# Automake looks at it. Without it, it goes on.
+README.md
+# bootstrap copies them for the FAPI tests, which are switched off.
+test/integration/fapi/*

@@ -1,0 +1,93 @@
+Description: Build on PIE, from a source package
+ PIE has no uchar.h. bootstrap keeps a VERSION that is there, as a source
+ package has no git history. One function was weak in normal builds too, for
+ the unit tests only; PIE's dyld stops a C program that has weak symbols.
+Author: The Blueberry Pie OS Authors
+Forwarded: not-needed
+Last-Update: 2026-12-25
+---
+--- a/bootstrap
++++ b/bootstrap
+@@ -1,11 +1,12 @@
+ #!/bin/sh
+ # SPDX-License-Identifier: BSD-3-Clause
++# Modified 2026-12-25: a source package needs no git history to be built.
+ 
+ set -e
+ 
+ # Generate a VERSION file that is included in the dist tarball to avoid needed git
+ # when calling autoreconf in a release tarball.
+-git describe --tags --always --dirty > VERSION
++test -f VERSION || git describe --tags --always --dirty > VERSION
+ 
+ # generate list of source files for use in Makefile.am
+ # if you add new source files, you must run ./bootstrap again
+--- a/lib/efi_event.h
++++ b/lib/efi_event.h
+@@ -1,8 +1,14 @@
+ /* SPDX-License-Identifier: BSD-3-Clause */
++/* Modified 2026-12-25: defines char16_t, as PIE has no uchar.h. */
+ #ifndef TCG_EFI_EVENT_H
+ #define TCG_EFI_EVENT_H 1
+ 
++#ifdef __APPLE__
++#include <stdint.h>
++typedef uint16_t char16_t;
++#else
+ #include <uchar.h>
++#endif
+ #include <tss2/tss2_tpm2_types.h>
+ 
+ /*
+--- a/lib/object.c
++++ b/lib/object.c
+@@ -1,3 +1,4 @@
++/* Modified 2026-12-25: one function is weak only for the unit tests. */
+ #include <stdio.h>
+ 
+ #include "files.h"
+@@ -173,7 +174,7 @@ ret:
+     return rc;
+ }
+ 
+-__attribute__((weak))
++TEST_WEAK
+ tool_rc tpm2_util_object_fetch_tssprivkey_from_file(const char *objectstr,
+     BIO **input_bio, TSSPRIVKEY_OBJ **tpk) {
+ 
+--- a/lib/tpm2_eventlog_yaml.c
++++ b/lib/tpm2_eventlog_yaml.c
+@@ -1,10 +1,15 @@
++/* Modified 2026-12-25: converts UTF-16 with wcrtomb, as PIE has no uchar.h. */
+ #include <ctype.h>
+ #include <errno.h>
+ #include <inttypes.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#ifdef __APPLE__
++#include <wchar.h>
++#else
+ #include <uchar.h>
++#endif
+ #include <endian.h>
+ 
+ #include <tss2/tss2_tpm2_types.h>
+@@ -190,7 +195,17 @@ static char *yaml_utf16_to_str(UTF16_CHAR *data, size_t len) {
+     }
+ 
+     for(size_t i = 0; i < len; ++i, tmp += ret) {
++#ifdef __APPLE__
++        /* no c16rtomb: put the two halves of a character together here */
++        wchar_t wc = le16toh(data[i].c);
++        if (wc >= 0xd800 && wc < 0xdc00 && i + 1 < len
++                && (le16toh(data[i + 1].c) & 0xfc00) == 0xdc00) {
++            wc = 0x10000 + ((wc - 0xd800) << 10) + (le16toh(data[++i].c) - 0xdc00);
++        }
++        ret = (int)wcrtomb(tmp, wc, &st);
++#else
+         ret = c16rtomb(tmp, (int)le16toh(data[i].c), &st);
++#endif
+         if (ret < 0) {
+             LOG_ERR("c16rtomb failed: %s", strerror(errno));
+             free(mbstr);

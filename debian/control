@@ -1,0 +1,22 @@
+Source: tpm2-tools
+Section: community/utils
+Priority: optional
+Maintainer: Maxwell <maxwell@blueberrypieos.com>
+Build-Depends: pietoolchain-host (>= 0.3.5), pietoolchain-sdk (>= 0.3.6),
+ autoconf:native, automake:native, libtool:native, autoconf-archive:native,
+ pkgconf:native, openssl-dev (>= 3.5.9+ds1-2), curl-dev (>= 166.0.0.0.1+ds1-1),
+ libtss2-dev (>= 4.2.3+ds1-1)
+Standards-Version: 4.7.4
+Homepage: https://github.com/tpm2-software/tpm2-tools
+Vcs-Git: https://github.com/blueberrypieos/tpm2-tools.git -b blueberry-pie-os/latest
+Vcs-Browser: https://github.com/blueberrypieos/tpm2-tools
+Rules-Requires-Root: no
+
+Package: tpm2-tools
+Architecture: darwin-arm64
+Depends: libtss2 (>= 4.2.3+ds1-1), openssl (>= 3.5.9+ds1-2), curl (>= 166.0.0.0.1+ds1-1), libsystem (>= 1356-3)
+Recommends: tpm2-abrmd
+Description: TPM 2.0 command line tools
+ The program tpm2, and a link for each of its commands, such as
+ tpm2_getrandom, to use a security chip from the shell: keys, signatures,
+ sealed data, measurements and policies.

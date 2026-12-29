@@ -1,0 +1,33 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Blueberry Pie OS Authors
+
+include /usr/share/pietoolchain/rules.mk
+
+SRC := $(W)/src
+export PIE_REPRO_SOURCE := $(SRC)
+
+# No tss2_* tools, since they need FAPI. "Hardening" is GNU ld's options and
+# flags that BASE_CFLAGS has already.
+CONFIGURE_OPTIONS := --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-dependency-tracking \
+	--disable-fapi --disable-hardening --without-efivar
+
+$(OBJ)/.configured:
+	mkdir -p $(SRC) $(OBJ)
+	cd $(SRCROOT) && find . -mindepth 1 -maxdepth 1 ! -name debian ! -name .pc ! -name .git \
+		-exec cp -a -t $(SRC) -- {} +
+	echo $(PIE_UPSTREAM_VERSION) > $(SRC)/VERSION
+	cd $(SRC) && ./bootstrap
+	cd $(OBJ) && $(SRC)/configure --host=aarch64-apple-darwin $(CONFIGURE_OPTIONS) \
+		CC='$(CC)' CFLAGS='$(BASE_CFLAGS)' LDFLAGS='$(BASE_LDFLAGS)' NM='$(NM)' STRIP='$(STRIP)' \
+		AR=$(TOOLCHAIN)/prefix/bin/aarch64-apple-darwin-ar \
+		RANLIB=$(TOOLCHAIN)/prefix/bin/aarch64-apple-darwin-ranlib \
+		LD=$(TOOLCHAIN)/prefix/bin/aarch64-apple-darwin-ld DSYMUTIL=true PKG_CONFIG='$(PIE_PKG_CONFIG)'
+	touch $@
+
+install: $(OBJ)/.configured
+	$(MAKE) -C $(OBJ) -j$(JOBS) tools/tpm2
+	$(MAKE) -C $(OBJ) DESTDIR=$(ROOT) install-exec
+	! grep -rF '$(CURDIR)' $(ROOT)
+
+.PHONY: install
